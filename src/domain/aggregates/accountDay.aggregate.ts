@@ -79,4 +79,31 @@ export class AccountDay {
     }
     this._movements.push(movement);
   }
+
+  /**
+   * Closes the day with the closing balance the bank reports.
+   * @throws AccountDayError with DAY_CLOSED, CURRENCY_MISMATCH or CLOSING_MISMATCH.
+   */
+  close(reportedClosing: Money): void {
+    if (this._status === 'CLOSED') {
+      throw new AccountDayError('DAY_CLOSED', [
+        `El día ${this.date} de la cuenta ${this.accountNumber}.`,
+      ]);
+    }
+    if (reportedClosing.currency !== this.openingBalance.currency) {
+      throw new AccountDayError('CURRENCY_MISMATCH', [
+        `La cuenta está en ${this.openingBalance.currency} y el saldo del banco en ${reportedClosing.currency}.`,
+      ]);
+    }
+    const calculatedClosing = this.calculatedClosing;
+    const difference = reportedClosing.minus(calculatedClosing);
+    if (!difference.isZero()) {
+      const shortOrOver = difference.cents < 0 ? 'faltan' : 'sobran';
+      throw new AccountDayError('CLOSING_MISMATCH', [
+        `Al banco le ${shortOrOver} ${Math.abs(difference.cents)} centavos de ${difference.currency}: ` +
+          `informa ${reportedClosing.cents} y el saldo calculado es ${calculatedClosing.cents}.`,
+      ]);
+    }
+    this._status = 'CLOSED';
+  }
 }
